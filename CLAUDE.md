@@ -136,6 +136,39 @@ flutter test --coverage             # with coverage report
 3. **Check edge cases from the spec** — for match detection especially, test the boundary cases: row-wrap pairs, diagonal with one greyed cell in between (should match), diagonal with one active cell in between (should not match).
 4. If something looks wrong, `flutter analyze` catches type errors and lint issues before running.
 
+### Git
+
+This project uses git for version control. Commit after each meaningful unit of work (a completed feature, bug fix, or phase).
+
+**Commit messages:**
+- Use imperative mood: "Add scoring logic" not "Added scoring logic"
+- Be specific: describe what changed and why if non-obvious
+- Format: `<short summary>\n\n<optional body for context>`
+- Always append the co-author trailer:
+  ```
+  Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>
+  ```
+
+**Branching:**
+- `main` is the stable branch — all current work happens here until the project grows enough to warrant feature branches
+- If experimenting with a risky change, create a branch first: `git checkout -b feature/<name>`
+
+**Common commands:**
+```bash
+git status                  # see what's changed
+git diff                    # review unstaged changes
+git add <file>              # stage specific files (avoid git add -A)
+git commit -m "..."         # commit staged changes
+git log --oneline           # review recent history
+```
+
+**When to commit:**
+- After completing a phase or feature (e.g. all domain use cases done and tests pass)
+- After fixing a bug
+- Before starting a risky refactor (so you have a clean rollback point)
+- Never commit generated files (`*.g.dart`) — they are in `.gitignore`
+- Plans in `plans/` are committed — they are project documentation
+
 ### Known Gotchas
 
 - **Drift name conflicts**: Drift generates data classes named after table names (e.g. `GameCell`, `GameSession`). These clash with domain entities of the same name. Fix: import the domain file with an alias — `import '../../domain/entities/game_cell.dart' as domain;` — and reference as `domain.GameCell`.
@@ -143,6 +176,8 @@ flutter test --coverage             # with coverage report
 - **Test databases**: Use `AppDatabase.forTesting(NativeDatabase.memory())` for widget/integration tests. The `forTesting` constructor accepts a `QueryExecutor` directly, bypassing the on-disk setup.
 - **Dart 3.10 dot-shorthand syntax**: The `analyzer` bundled with `build_runner` lags behind the SDK. Keep `main.dart` using standard constructor syntax to avoid build_runner warnings.
 - **`withOpacity` deprecated**: Use `.withValues(alpha: x)` instead of `.withOpacity(x)` in Flutter 3.38+.
+- **Drift upsert with non-PK unique columns**: `insertOnConflictUpdate` generates `ON CONFLICT("id") DO UPDATE`. If the conflict fires on a *different* unique column (e.g. `stage_number`), SQLite throws a constraint error instead of updating. Fix: fetch the existing row first and include its `id` (`Value(existing.id)`) in the companion — without it, Drift targets the wrong conflict column.
+- **`freezed` in the domain layer**: All domain entities and value objects use `freezed_annotation` for `copyWith`, `==`, and `hashCode`. This technically violates the "domain is pure Dart" rule, but is an accepted project-wide exception — `freezed` is treated as infrastructure, not a feature dependency. Do not introduce other third-party packages into `domain/` without a similar deliberate decision.
 
 ## Working With This Codebase
 

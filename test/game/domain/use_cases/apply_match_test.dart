@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:math_game/game/domain/entities/game_board.dart';
-import 'package:math_game/game/domain/entities/game_cell.dart';
 import 'package:math_game/game/domain/use_cases/apply_match.dart';
 import 'package:math_game/game/domain/value_objects/cell_position.dart';
 import 'package:math_game/game/domain/value_objects/match_pair.dart';

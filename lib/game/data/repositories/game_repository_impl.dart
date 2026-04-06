@@ -56,9 +56,17 @@ final class GameRepositoryImpl implements GameRepository {
 
   @override
   Future<void> saveBoard(GameBoard board) async {
+    // Look up any existing session for this stage so we can pass its id to
+    // the upsert. Without the id, insertOnConflictUpdate targets ON CONFLICT("id")
+    // but the conflict fires on the unique stage_number column instead, causing
+    // a constraint violation.
+    final GameSession? existing =
+        await _sessionDao.getByStage(board.stageNumber);
+
     await _db.transaction(() async {
       final int sessionId = await _sessionDao.upsertSession(
         GameSessionsCompanion(
+          id: existing != null ? Value(existing.id) : const Value.absent(),
           stageNumber: Value(board.stageNumber),
           totalRowCount: Value(board.totalRowCount),
           roundsUsed: Value(board.roundsUsed),
@@ -89,7 +97,7 @@ final class GameRepositoryImpl implements GameRepository {
   @override
   Future<GameBoard> createBoard({required int stageNumber}) async {
     final int filledRows = stageNumber + 1;
-    final int totalRowCount = max(9, filledRows);
+    final int totalRowCount = max(9, filledRows + GameConstants.paddingRowCount);
     final int totalCells = totalRowCount * GameConstants.columnCount;
 
     final List<domain.GameCell?> cells =

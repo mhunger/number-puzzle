@@ -83,12 +83,17 @@ class _GameBoardWidgetState extends State<GameBoardWidget> {
     }
   }
 
-  void _onDragEnded(Offset globalPos) {
-    final CellPosition? pos = _hitTest(globalPos);
-    if (pos != null) {
-      context.read<GameCubit>().onDragEnd(pos);
+  void _onDragEnded() {
+    final GameCubit cubit = context.read<GameCubit>();
+    // Use the last tracked position from drag-update events (stored as
+    // dragCurrent in the cubit) rather than re-running _hitTest at the release
+    // moment. onLongPressEnd fires on the SOURCE cell's GestureDetector, so
+    // its globalPosition can't be reliably used to identify the TARGET cell.
+    final CellPosition? current = cubit.state.dragCurrent;
+    if (current != null) {
+      cubit.onDragEnd(current);
     } else {
-      context.read<GameCubit>().cancelDrag();
+      cubit.cancelDrag();
     }
     setState(() {
       _lineStart = null;
@@ -146,6 +151,9 @@ class _GameBoardWidgetState extends State<GameBoardWidget> {
         final bool isHinted =
             hint != null && (hint.first == position || hint.second == position);
         final bool isDragSource = state.dragStart == position;
+        final bool isDragCurrent = state.dragStart != null &&
+            state.dragCurrent == position &&
+            state.dragStart != position;
 
         return GameCellWidget(
           cell: cell,
@@ -153,6 +161,7 @@ class _GameBoardWidgetState extends State<GameBoardWidget> {
           currentRound: state.currentRound,
           isHinted: isHinted,
           isDragSource: isDragSource,
+          isDragCurrent: isDragCurrent,
           onDragStarted: _onDragStarted,
           onDragUpdated: _onDragUpdated,
           onDragEnded: _onDragEnded,

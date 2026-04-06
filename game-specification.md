@@ -16,8 +16,9 @@ A pair can be removed if the two numbers are **equal** (e.g. 4 and 4) **or sum t
 When no numbers can be removed anymore and numbers still remain, the player has the possibility to add more numbers (start a new round). Numbers are added as follows:
 
 - The count of remaining (non-greyed) numbers is determined
-- That many random numbers (1–9) are generated and appended left-to-right into new rows at the bottom
-- If rows are missing, they are added plus 5 blank rows for visual padding
+- That many random numbers (1–9) are generated and placed left-to-right starting at the **next free row** — the first row after the last row that contains any non-null cell (active or greyed)
+- If the existing empty rows are enough to hold the new cells plus the minimum 5 blank padding rows, the board size stays the same (cells are filled in-place)
+- Otherwise the board is extended just enough so that at least 5 blank rows exist after the last filled row
 
 Adding more numbers is considered a round. The game only has **5 rounds**. The remaining round count is shown on the "+" button.
 

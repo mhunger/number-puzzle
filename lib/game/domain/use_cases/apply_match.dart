@@ -38,8 +38,8 @@ final class ApplyMatch {
     final GameCell cellB = board.cellAt(pair.second)!;
 
     final List<GameCell?> updatedCells = List<GameCell?>.of(board.cells);
-    final int indexA = pair.first.row * board.columnCount + pair.first.col;
-    final int indexB = pair.second.row * board.columnCount + pair.second.col;
+    final int indexA = board.indexFor(pair.first);
+    final int indexB = board.indexFor(pair.second);
     updatedCells[indexA] = cellA.copyWith(state: CellState.greyed);
     updatedCells[indexB] = cellB.copyWith(state: CellState.greyed);
 

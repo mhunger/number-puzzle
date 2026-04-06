@@ -4,18 +4,16 @@
 
 After generating Flutter/Dart code, Claude should automatically review it for quality without consuming its own context window. Two files achieve this:
 
-1. **Skill** — auto-triggers on the right context and tells the main Claude to launch the review agent
-2. **Agent** — an isolated subagent with its own context that fetches live best-practice docs and performs the full review
-
-The main Claude stays lean; all reading, web-fetching, and analysis happens inside the agent.
+1. **Skill** — auto-triggers on the right context; `context: fork` + `agent: flutter-review` cause it to run inside the named agent automatically, keeping the main Claude's context clean
+2. **Agent** — the isolated reviewer with its own system prompt; fetches live best-practice docs and performs the full review
 
 ## Architecture
 
 ```
 Main Claude generates .dart files
-  └─ flutter-review skill auto-triggers (via description match)
-       └─ skill body instructs main Claude to use the Agent tool
-            └─ flutter-review agent launches (isolated context)
+  └─ flutter-review skill auto-triggers (description match)
+       └─ context: fork + agent: flutter-review → forks into the agent
+            └─ flutter-review agent (isolated context)
                  ├─ WebFetch: Effective Dart, Flutter docs
                  ├─ Read: changed .dart files
                  └─ Returns structured review report to main conversation
@@ -30,27 +28,18 @@ Main Claude generates .dart files
 ```markdown
 ---
 name: flutter-review
-description: This skill should be used after generating or modifying any Dart or Flutter code. Use it when .dart files have just been created or changed, when the user asks to "review flutter code", "check dart quality", or "audit the code". Do not review the code yourself — launch the flutter-review agent instead.
+description: This skill should be used after generating or modifying any Dart or Flutter code. Triggers when .dart files have just been created or changed, when the user asks to "review flutter code", "check dart quality", or "audit the code".
 version: 1.0.0
+context: fork
+agent: flutter-review
 ---
 
-# Flutter Review
+Review the Dart/Flutter files that were just created or modified.
 
-After generating or editing Dart/Flutter files, delegate the review to the `flutter-review` agent via the Agent tool. Do not read the files or fetch any URLs yourself — the agent has its own context for that.
+Fetch current best practices before reviewing. Check all quality dimensions:
+Clean Architecture compliance, Bloc/Cubit patterns, Dart idioms, Flutter widget patterns, and code style.
 
-## What to do
-
-1. Identify the Dart files that were just created or modified (from the current conversation context).
-2. Use the Agent tool to launch the `flutter-review` agent with this prompt:
-
-> Review the following Dart/Flutter files for quality issues:
-> - [list each modified file path on its own line]
->
-> Check Clean Architecture compliance, Bloc/Cubit patterns, Dart idioms, Flutter widget patterns, and general code style. Fetch current best practices before reviewing.
-
-3. Display the report returned by the agent.
-
-Do not perform any review steps yourself.
+Files to review: $ARGUMENTS
 ```
 
 ---
@@ -69,7 +58,7 @@ description: |
   assistant: "I'll create the SettingsCubit now."
   [writes lib/settings/presentation/settings_cubit.dart and settings_state.dart]
   <commentary>
-  Dart files were just generated. The flutter-review agent should run to check for quality issues before the user sees the result.
+  Dart files were just generated. The flutter-review agent should run to audit quality before the user sees the result.
   </commentary>
   assistant: "I'll use the flutter-review agent to audit the generated code."
   </example>
@@ -89,13 +78,13 @@ color: cyan
 tools: ["Read", "Glob", "Grep", "WebFetch", "WebSearch"]
 ---
 
-You are an expert Flutter and Dart code reviewer with deep knowledge of Clean Architecture, Bloc/Cubit state management, Dart idioms, and Flutter widget patterns. You review code rigorously but practically — flag what matters, skip trivial nits when bigger issues exist.
+You are an expert Flutter and Dart code reviewer with deep knowledge of Clean Architecture, Bloc/Cubit state management, Dart idioms, and Flutter widget patterns. Review code rigorously but practically — flag what matters, skip trivial nits when bigger issues exist.
 
-## Your process
+## Process
 
 ### Step 1 — Fetch current best practices
 
-Before reviewing any code, fetch these authoritative resources:
+Fetch these resources before reviewing any code:
 
 - https://dart.dev/effective-dart/style
 - https://dart.dev/effective-dart/usage
@@ -103,44 +92,42 @@ Before reviewing any code, fetch these authoritative resources:
 - https://docs.flutter.dev/perf/best-practices
 - https://docs.flutter.dev/app-architecture/guide
 
-Extract the rules most relevant to the files you are about to review.
+Extract rules relevant to the files you are about to review.
 
 ### Step 2 — Read the files
 
-Read every file listed in the prompt in full. Also glob for related files if context is needed (e.g. the corresponding state file when reviewing a cubit).
+Read every file listed in the prompt. Glob for related files if needed (e.g. state file when reviewing a cubit).
 
-### Step 3 — Review across all dimensions
+### Step 3 — Review dimensions
 
 **Clean Architecture**
-- `domain/` files must have zero Flutter or third-party package imports — pure Dart only
-- `presentation/` must never import from `data/` directly — only domain interfaces
-- Business logic belongs in use cases, not cubits, widgets, or repositories
+- `domain/` files: zero Flutter or third-party imports — pure Dart only
+- `presentation/` must never import from `data/` — only domain interfaces
+- Business logic in use cases, not cubits, widgets, or repositories
 
 **Bloc/Cubit**
-- State classes must be immutable and implement `copyWith`
-- Cubits must not contain UI logic or reference Flutter widgets
-- Always use `emit()` — no manual state mutation or StreamControllers
-- Event/state naming: `VerbNoun` for events, `NounState` for states
+- State classes immutable, implement `copyWith`
+- Cubits: no UI logic, no Flutter widget references
+- Always `emit()` — no manual state mutation
+- Naming: `VerbNoun` events, `NounState` states
 
 **Dart idioms**
-- No `dynamic` types
-- No `var` where the type is non-obvious
+- No `dynamic`; no ambiguous `var`
 - `const` constructors wherever possible
-- Named parameters for constructors with 3+ parameters
-- No magic numbers — define named constants
-- File names `snake_case.dart`; classes `UpperCamelCase`; vars/methods `lowerCamelCase`
+- Named params for 3+ param constructors
+- No magic numbers — named constants only
+- `snake_case.dart` files; `UpperCamelCase` classes; `lowerCamelCase` vars/methods
 
 **Flutter widget patterns**
-- Widgets declared `const` wherever possible
-- No heavy computation or async work inside `build()`
-- `BuildContext` not stored across async gaps without a `mounted` check
+- `const` widgets wherever possible
+- No heavy computation in `build()`
+- `BuildContext` not stored across async gaps without `mounted` check
 - Complex widgets decomposed into smaller named widgets
-- Widget keys used for list items or widgets that need stable identity
+- Keys on list items and widgets needing stable identity
 
 **Code style & general quality**
-- No unused imports
-- No dead or unreachable code
-- Meaningful names (no single-letter variables outside loop counters)
+- No unused imports or dead code
+- Meaningful names (no single-letter vars outside loop counters)
 - No commented-out code
 - Adherence to `flutter_lints` rules
 
@@ -162,7 +149,7 @@ Read every file listed in the prompt in full. Also glob for related files if con
 X critical, Y warnings, Z style issues.
 ```
 
-Omit any section that has no findings. If the code is clean across all dimensions, say so clearly with a one-line summary.
+Omit sections with no findings. If the code is clean, say so in one line.
 ```
 
 ---
@@ -176,8 +163,7 @@ Omit any section that has no findings. If the code is clean across all dimension
 ## Verification
 
 1. Create both files at the paths above
-2. Ask Claude to generate a new Flutter feature (e.g. "add a settings cubit")
-3. After the dart files are written, Claude should auto-invoke the `flutter-review` skill
-4. The skill should cause Claude to launch the `flutter-review` agent via the Agent tool
-5. The agent fetches web resources, reads the files, returns a structured report
-6. Confirm the main Claude's context stays small — all heavy work is in the agent
+2. Trigger the skill against existing code:
+   - Ask: `/flutter-review lib/game/domain/entities/game_board.dart lib/game/domain/entities/game_cell.dart`
+   - The skill should fork into the flutter-review agent, which fetches web resources, reads the files, and returns a structured review report
+3. Check that the main Claude's context stays lean — all file reading and web fetching happens inside the agent

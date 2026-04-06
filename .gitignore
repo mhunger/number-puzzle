@@ -21,9 +21,8 @@ migrate_working_dir/
 # VS Code
 .vscode/
 
-# Claude Code — local settings (personal) and session plan files
+# Claude Code — local settings (personal)
 .claude/settings.local.json
-.claude/plans/
 
 # Flutter/Dart/Pub related
 **/doc/api/
